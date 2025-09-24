@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Employee Check In/Out System</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: linear-gradient(135deg, #6a11cb, #2575fc);
+      height: 100vh;
+      margin: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+    }
+    .container {
+      background: white;
+      padding: 25px;
+      width: 360px;
+      border-radius: 12px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+      text-align: center;
+      animation: fadeIn 0.6s ease-in-out;
+    }
+    h2 { color: #333; margin-bottom: 15px; }
+    input, button { margin: 8px 0; padding: 12px; width: 90%; border: 1px solid #ccc; border-radius: 6px; font-size: 14px; transition: 0.3s; }
+    input:focus { border-color: #2575fc; outline: none; box-shadow: 0 0 5px #2575fc; }
+    button {
+      background: linear-gradient(135deg, #6a11cb, #2575fc);
+      color: white; border: none; cursor: pointer; font-size: 15px; font-weight: bold; transition: 0.3s;
+    }
+    button:hover { transform: scale(1.05); background: linear-gradient(135deg, #2575fc, #6a11cb); }
+    .toggle { margin-top: 8px; color: #2575fc; cursor: pointer; font-size: 14px; text-decoration: underline; }
+    #dashboard, #adminPanel, #userPanel { display: none; }
+    table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 14px; }
+    th, td { border: 1px solid #ccc; padding: 6px; text-align: left; }
+    th { background: #2575fc; color: white; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(-20px); } to { opacity: 1; transform: translateY(0); } }
+  </style>
+</head>
+<body>
+  <!-- Auth Section -->
+  <div class="container" id="auth">
+    <h2 id="formTitle">Login</h2>
+    <input type="text" id="username" placeholder="Username">
+    <input type="password" id="password" placeholder="Password">
+    <button id="authBtn" onclick="handleAuth()">Login</button>
+    <p id="message" style="color: red; font-weight: bold;"></p>
+    <p class="toggle" onclick="toggleForm()">New employee? Sign up here</p>
+    <p class="toggle" onclick="adminLoginMode()">Login as Admin</p>
+    <p class="toggle" onclick="userLoginMode()">Login as User</p>
+  </div>
+
+  <!-- Employee Dashboard -->
+  <div class="container" id="dashboard">
+    <h2>Welcome, <span id="user"></span></h2>
+    <button onclick="checkIn()">✅ Check In</button>
+    <button onclick="checkOut()">⏰ Check Out</button>
+    <button onclick="logout()">🚪 Logout</button>
+  </div>
+
+  <!-- Admin Panel -->
+  <div class="container" id="adminPanel">
+    <h2>Admin Panel</h2>
+    <button onclick="logout()">🚪 Logout</button>
+    <button style="margin-top:10px; background:red;" onclick="clearLogs()">🗑️ Clear All Logs</button>
+    <h3>All Employee Activity</h3>
+    <table>
+      <thead>
+        <tr><th>User</th><th>Activity</th></tr>
+      </thead>
+      <tbody id="adminLog"></tbody>
+    </table>
+  </div>
+
+  <!-- User Panel (view-only, no logs) -->
+  <div class="container" id="userPanel">
+    <h2>User Dashboard</h2>
+    <p>Welcome! You are logged in as a User.</p>
+    <button onclick="logout()">🚪 Logout</button>
+  </div>
+
+<script>
+let isSignup = false, isAdminLogin = false, isUserLogin = false;
+
+function toggleForm() { isAdminLogin=false; isUserLogin=false; isSignup=!isSignup; document.getElementById("formTitle").innerText=isSignup?"Employee Sign Up":"Employee Login"; document.getElementById("authBtn").innerText=isSignup?"Sign Up":"Login"; showToggles(); document.getElementById("message").innerText=""; }
+function adminLoginMode() { isSignup=false; isAdminLogin=true; isUserLogin=false; document.getElementById("formTitle").innerText="Admin Login"; document.getElementById("authBtn").innerText="Login as Admin"; hideToggles(); }
+function userLoginMode() { isSignup=false; isAdminLogin=false; isUserLogin=true; document.getElementById("formTitle").innerText="User Login"; document.getElementById("authBtn").innerText="Login as User"; hideToggles(); }
+function hideToggles(){ document.querySelectorAll(".toggle").forEach(t=>t.style.display="none"); }
+function showToggles(){ document.querySelectorAll(".toggle").forEach(t=>t.style.display="block"); }
+
+function handleAuth(){
+  let username=document.getElementById("username").value.trim();
+  let password=document.getElementById("password").value.trim();
+  if(!username||!password){ document.getElementById("message").innerText="Please fill all fields."; return; }
+
+  if(isAdminLogin){
+    if(username==="admin" && password==="admin123"){ sessionStorage.setItem("admin","true"); showAdminPanel(); }
+    else{ document.getElementById("message").innerText="Invalid Admin credentials!"; }
+    return;
+  }
+
+  if(isUserLogin){
+    if(localStorage.getItem(username)===password){ sessionStorage.setItem("viewUser",username); showUserPanel(); }
+    else{ document.getElementById("message").innerText="Invalid User credentials!"; }
+    return;
+  }
+
+  if(isSignup){
+    if(localStorage.getItem(username)){ document.getElementById("message").innerText="User already exists!"; }
+    else{ localStorage.setItem(username,password); document.getElementById("message").style.color="green"; document.getElementById("message").innerText="Signup successful! Please login."; toggleForm(); }
+  } else {
+    if(localStorage.getItem(username)===password){ sessionStorage.setItem("currentUser",username); showDashboard(); }
+    else{ document.getElementById("message").innerText="Invalid credentials!"; }
+  }
+}
+
+function showDashboard(){ let user=sessionStorage.getItem("currentUser"); if(user){ document.getElementById("auth").style.display="none"; document.getElementById("dashboard").style.display="block"; document.getElementById("adminPanel").style.display="none"; document.getElementById("userPanel").style.display="none"; document.getElementById("user").innerText=user; } }
+function showAdminPanel(){ document.getElementById("auth").style.display="none"; document.getElementById("dashboard").style.display="none"; document.getElementById("adminPanel").style.display="block"; document.getElementById("userPanel").style.display="none"; loadAdminLog(); }
+function showUserPanel(){ document.getElementById("auth").style.display="none"; document.getElementById("dashboard").style.display="none"; document.getElementById("adminPanel").style.display="none"; document.getElementById("userPanel").style.display="block"; }
+
+function checkIn(){
+  let user=sessionStorage.getItem("currentUser");
+  let today=new Date().toISOString().split('T')[0];
+  let log=JSON.parse(localStorage.getItem(user+"_log"))||[];
+  if(log.some(e=>e.startsWith(today+" ✅ Checked In"))){ alert("You already checked in today!"); return; }
+  log.push(today+" ✅ Checked In at "+new Date().toLocaleTimeString());
+  localStorage.setItem(user+"_log",JSON.stringify(log));
+}
+function checkOut(){
+  let user=sessionStorage.getItem("currentUser");
+  let today=new Date().toISOString().split('T')[0];
+  let log=JSON.parse(localStorage.getItem(user+"_log"))||[];
+  if(log.some(e=>e.startsWith(today+" ⏰ Checked Out"))){ alert("You already checked out today!"); return; }
+  log.push(today+" ⏰ Checked Out at "+new Date().toLocaleTimeString());
+  localStorage.setItem(user+"_log",JSON.stringify(log));
+}
+
+function loadAdminLog(){
+  let adminLog=document.getElementById("adminLog");
+  adminLog.innerHTML="";
+  for(let i=0;i<localStorage.length;i++){
+    let key=localStorage.key(i);
+    if(key.endsWith("_log")){
+      let user=key.replace("_log","");
+      let logs=JSON.parse(localStorage.getItem(key))||[];
+      logs.forEach(entry=>{ adminLog.innerHTML+=`<tr><td>${user}</td><td>${entry}</td></tr>`; });
+    }
+  }
+}
+
+function clearLogs(){
+  if(confirm("Are you sure you want to clear all activity logs?")){
+    for(let i=0;i<localStorage.length;i++){
+      let key=localStorage.key(i);
+      if(key.endsWith("_log")){ localStorage.removeItem(key); i--; }
+    }
+    loadAdminLog();
+    alert("All logs cleared!");
+  }
+}
+
+function logout(){ sessionStorage.clear(); document.getElementById("dashboard").style.display="none"; document.getElementById("adminPanel").style.display="none"; document.getElementById("userPanel").style.display="none"; document.getElementById("auth").style.display="block"; showToggles(); }
+
+window.onload=function(){
+  if(sessionStorage.getItem("currentUser")){ showDashboard(); }
+  else if(sessionStorage.getItem("admin")){ showAdminPanel(); }
+  else if(sessionStorage.getItem("viewUser")){ showUserPanel(); }
+}
+</script>
+</body>
+</html>
